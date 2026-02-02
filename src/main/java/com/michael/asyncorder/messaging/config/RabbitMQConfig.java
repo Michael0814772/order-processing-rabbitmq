@@ -35,6 +35,13 @@ public class RabbitMQConfig {
     public static final String ORDER_CREATED_ROUTING_KEY = "order.created";
     public static final String ORDER_FAILED_ROUTING_KEY = "order.failed";
 
+    // Retry Queues
+    public static final String RETRY_1_QUEUE = "order.processing.retry.1";
+    public static final String RETRY_2_QUEUE = "order.processing.retry.2";
+
+    public static final String RETRY_1_KEY = "order.retry.1";
+    public static final String RETRY_2_KEY = "order.retry.2";
+
     @PostConstruct
     public void init() {
         logger.info("RabbitMQConfig loaded");
@@ -138,5 +145,37 @@ public class RabbitMQConfig {
         factory.setAcknowledgeMode(AcknowledgeMode.MANUAL);
 
         return factory;
+    }
+
+    @Bean
+    public Queue retryQueue1() {
+        return QueueBuilder.durable(RETRY_1_QUEUE)
+                .withArgument("x-message-ttl", 10_000)
+                .withArgument("x-dead-letter-exchange", ORDER_EXCHANGE)
+                .withArgument("x-dead-letter-routing-key", ORDER_CREATED_ROUTING_KEY)
+                .build();
+    }
+
+    @Bean
+    public Queue retryQueue2() {
+        return QueueBuilder.durable(RETRY_2_QUEUE)
+                .withArgument("x-message-ttl", 30_000)
+                .withArgument("x-dead-letter-exchange", ORDER_EXCHANGE)
+                .withArgument("x-dead-letter-routing-key", ORDER_CREATED_ROUTING_KEY)
+                .build();
+    }
+
+    @Bean
+    public Binding retry1Binding() {
+        return BindingBuilder.bind(retryQueue1())
+                .to(orderExchange())
+                .with(RETRY_1_KEY);
+    }
+
+    @Bean
+    public Binding retry2Binding() {
+        return BindingBuilder.bind(retryQueue2())
+                .to(orderExchange())
+                .with(RETRY_2_KEY);
     }
 }
